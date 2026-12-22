@@ -6,8 +6,9 @@ Built by **Faraz Hussain** (`farazhussain5000@gmail.com`) for the **Ajaia LLC â€
 
 ## Live Deployment
 
-- **Live URL:** *(Will be updated immediately once deployed to Vercel)*
-- **Health Check:** `<LIVE_URL>/api/health`
+- **Live URL:** https://ajaia-docs-theta-ten.vercel.app
+- **Health Check:** https://ajaia-docs-theta-ten.vercel.app/api/health
+- **GitHub Repository:** https://github.com/asteroidcrib729/ajaia-docs
 
 ## Demo Accounts (One-Click on Login & Header Switcher)
 
