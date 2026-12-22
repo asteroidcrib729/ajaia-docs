@@ -16,6 +16,7 @@
 3. **Scoping & UX restraint:** Intentionally rejected AI-suggested stretch features like real-time WebSocket CRDTs, inline comment threads, and PDF OCR import to keep the build reliable, cohesive, and deeply tested.
 4. **Auth cookie & XSS review:** Added `httpOnly`, `sameSite: "lax"`, `secure` in production, and server-side HTML sanitization on *both* file import **and** `PATCH /api/documents/[id]` (not just import!), plus strict `VIEWER` read-only enforcement on the backend rather than relying only on hiding toolbar buttons.
 5. **Unrelated open tab filtering:** During portal ingestion, ignored an unrelated Google Drive PDF (`Recording Guidelines - Audio Sound Recording.pdf`) open in the browser rather than mixing irrelevant instructions into the assignment.
+6. **Replaced `sanitize-html` after live Vercel runtime failure:** During live E2E testing on Vercel (`nodejs26.x`), `GET /api/documents` returned `500` with `ERR_REQUIRE_ESM` (`sanitize-html` CJS requiring ESM `htmlparser2`). Caught it immediately via Vercel runtime logs and replaced it with a strict zero-dependency allowlist sanitizer in `src/lib/file-import.ts`, keeping all XSS unit tests passing.
 
 ## How I Verified Correctness, UX Quality & Reliability
 1. **Automated unit tests (`npm test`):** Verified password hashing uniqueness, HMAC token signature/expiry/tamper rejection, `OWNER`/`EDITOR`/`VIEWER`/`NONE` authorization rules, file extension/size validation, `.txt`/`.md` conversion, XSS stripping, and Markdown export.

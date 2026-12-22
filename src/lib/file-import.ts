@@ -1,14 +1,13 @@
 import path from "node:path";
 import mammoth from "mammoth";
 import { marked } from "marked";
-import sanitizeHtml from "sanitize-html";
 
 export const SUPPORTED_EXTENSIONS = [".txt", ".md", ".docx"] as const;
 export type SupportedExtension = (typeof SUPPORTED_EXTENSIONS)[number];
 
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
 
-const ALLOWED_TAGS = [
+const ALLOWED_TAGS = new Set([
   "h1",
   "h2",
   "h3",
@@ -35,22 +34,62 @@ const ALLOWED_TAGS = [
   "tr",
   "th",
   "td",
-];
+]);
 
+const VOID_TAGS = new Set(["br", "hr"]);
+
+const STRIP_BLOCK_RE =
+  /<\s*(script|style|iframe|object|embed|svg|math|noscript|template)\b[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi;
+
+const STRIP_SELF_CLOSING_DANGEROUS_RE =
+  /<\s*(script|style|iframe|object|embed|svg|math|link|meta|base|form|input|button)\b[^>]*\/?>/gi;
+
+function sanitizeHref(rawAttrs: string): string | null {
+  const match = rawAttrs.match(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/i);
+  if (!match) return null;
+  const candidate = (match[1] ?? match[2] ?? match[3] ?? "").trim();
+  const normalized = candidate.replace(/[\u0000-\u0020]+/g, "").toLowerCase();
+  if (
+    normalized.startsWith("http://") ||
+    normalized.startsWith("https://") ||
+    normalized.startsWith("mailto:")
+  ) {
+    return candidate.replaceAll('"', "&quot;");
+  }
+  return null;
+}
+
+/**
+ * Zero-dependency allowlist HTML sanitizer.
+ * Removes executable/embedded element blocks and strips all attributes except
+ * safe http/https/mailto href links on <a> tags. Avoids CJS/ESM incompatibilities
+ * seen with sanitize-html/htmlparser2 in serverless Node runtimes.
+ */
 export function sanitizeDocumentHtml(rawHtml: string): string {
-  return sanitizeHtml(rawHtml, {
-    allowedTags: ALLOWED_TAGS,
-    allowedAttributes: {
-      a: ["href", "target", "rel"],
-    },
-    allowedSchemes: ["http", "https", "mailto"],
-    transformTags: {
-      a: sanitizeHtml.simpleTransform("a", {
-        rel: "noopener noreferrer nofollow",
-        target: "_blank",
-      }),
-    },
-  });
+  if (!rawHtml) return "";
+
+  let cleaned = rawHtml
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(STRIP_BLOCK_RE, "")
+    .replace(STRIP_SELF_CLOSING_DANGEROUS_RE, "");
+
+  cleaned = cleaned.replace(
+    /<\s*(\/?)\s*([a-zA-Z0-9-]+)([^>]*)>/g,
+    (_full, slash: string, rawTag: string, attrs: string) => {
+      const tag = rawTag.toLowerCase();
+      if (!ALLOWED_TAGS.has(tag)) return "";
+      if (slash) return VOID_TAGS.has(tag) ? "" : `</${tag}>`;
+      if (VOID_TAGS.has(tag)) return `<${tag} />`;
+      if (tag === "a") {
+        const href = sanitizeHref(attrs || "");
+        if (!href) return "<a>";
+        return `<a href="${href}" target="_blank" rel="noopener noreferrer nofollow">`;
+      }
+      return `<${tag}>`;
+    }
+  );
+
+  return cleaned.trim();
 }
 
 function escapeHtml(text: string): string {
