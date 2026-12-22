@@ -1,0 +1,57 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum ShareRole {
+  VIEWER
+  EDITOR
+}
+
+model User {
+  id           String          @id @default(cuid())
+  email        String          @unique
+  name         String
+  passwordHash String
+  avatarColor  String          @default("#1d4ed8")
+  createdAt    DateTime        @default(now())
+  documents    Document[]      @relation("OwnedDocuments")
+  shares       DocumentShare[]
+
+  @@index([email])
+}
+
+model Document {
+  id             String          @id @default(cuid())
+  title          String          @default("Untitled Document")
+  contentHtml    String          @default("<p></p>")
+  sourceFileName String?
+  sourceFileType String?
+  ownerId        String
+  owner          User            @relation("OwnedDocuments", fields: [ownerId], references: [id], onDelete: Cascade)
+  shares         DocumentShare[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([ownerId, updatedAt])
+  @@index([updatedAt])
+}
+
+model DocumentShare {
+  id         String    @id @default(cuid())
+  documentId String
+  userId     String
+  role       ShareRole @default(EDITOR)
+  createdAt  DateTime  @default(now())
+  document   Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, userId])
+  @@index([userId])
+  @@index([documentId])
+}
