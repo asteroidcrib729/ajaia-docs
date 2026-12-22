@@ -51,6 +51,7 @@ export function DocumentEditorClient({ documentId }: { documentId: string }) {
   const latestHtmlRef = useRef("");
   const docRef = useRef<DocumentDetailDTO | null>(null);
   const exportRef = useRef<HTMLDivElement>(null);
+  const isHydratingRef = useRef(true);
 
   latestTitleRef.current = title;
   docRef.current = doc;
@@ -125,6 +126,7 @@ export function DocumentEditorClient({ documentId }: { documentId: string }) {
       latestHtmlRef.current = html;
       const text = ed.getText().trim();
       setWordCount(text ? text.split(/\s+/).length : 0);
+      if (isHydratingRef.current) return;
       if (docRef.current && docRef.current.accessRole !== "VIEWER") {
         scheduleAutosave(latestTitleRef.current, html);
       }
@@ -173,12 +175,18 @@ export function DocumentEditorClient({ documentId }: { documentId: string }) {
 
   useEffect(() => {
     if (!editor || !doc) return;
+    isHydratingRef.current = true;
     editor.setEditable(doc.accessRole === "OWNER" || doc.accessRole === "EDITOR");
     if (editor.getHTML() !== doc.contentHtml) {
       editor.commands.setContent(doc.contentHtml, false);
     }
     const text = editor.getText().trim();
     setWordCount(text ? text.split(/\s+/).length : 0);
+    setSaveState("saved");
+    const t = setTimeout(() => {
+      isHydratingRef.current = false;
+    }, 150);
+    return () => clearTimeout(t);
   }, [editor, doc]);
 
   useEffect(() => {
