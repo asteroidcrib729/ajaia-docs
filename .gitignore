@@ -9,3 +9,4 @@ Thumbs.db
 coverage
 dist
 .vercel
+tsconfig.tsbuildinfo
